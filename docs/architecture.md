@@ -12,41 +12,6 @@ flowchart LR
     PRODUCTOS --> MYSQL
 ```
 
-### Diagrama de componentes y capas
-
-```mermaid
-flowchart TB
-  %% Capas principales del sistema
-  subgraph Cliente
-    C[Clientes - Postman / Navegador / App]
-  end
-
-  subgraph API
-    B[BFF - WebFlux / Spring Security]
-  end
-
-  subgraph Autenticacion
-    A[ms-auth - Authorization Server]
-  end
-
-  subgraph Servicios
-    S1[ms-cliente]
-    S2[ms-productos]
-  end
-
-  subgraph Datos
-    DB[MySQL]
-  end
-
-  C --> B
-  B --> A
-  B --> S1
-  B --> S2
-  S1 --> DB
-  S2 --> DB
-  A --> DB
-```
-
 ### Secuencia para `GET /api/cliente-productos/{codigoEncriptado}`
 
 ```mermaid
