@@ -12,31 +12,39 @@ flowchart LR
     PRODUCTOS --> MYSQL
 ```
 
-### Diagrama de componentes
+### Diagrama de componentes y capas
 
 ```mermaid
-flowchart LR
-  subgraph CLIENT[Clientes y Herramientas]
-    A[Postman / Navegador / Cliente HTTP]
-  end
+flowchart TB
+  %% Edge / Client layer
+  Client["Clientes\n(Postman, Navegador, APP)"]
 
-  subgraph SERVICES[Microservicios]
-    BFF[BFF<br/>(WebFlux, Spring Security) :8080]
-    AUTH[ms-auth<br/>(Authorization Server / JWKS) :8083]
-    CLI[ms-cliente<br/>(Clientes) :8081]
-    PROD[ms-productos<br/>(Productos) :8082]
-    MYSQL[(MySQL :3306)]
-  end
+  %% API / Gateway layer
+  BFF["BFF\n(WebFlux\nSpring Security)\n:8080"]
 
-  A -->|HTTPS / REST| BFF
-  BFF -->|Validación JWT (JWKS)| AUTH
-  BFF -->|Llamadas de servicio (WebClient)| CLI
-  BFF -->|Llamadas de servicio (WebClient)| PROD
-  CLI -->|JPA / Flyway| MYSQL
-  PROD -->|JPA / Flyway| MYSQL
+  %% Auth and services layer
+  Auth["ms-auth\n(OAuth2\nJWKS)\n:8083"]
+  Servicios["Microservicios\n(ms-cliente, ms-productos)\n:8081-8082"]
+
+  %% Data layer
+  DB[("MySQL\n:3306")]
+
+  Client -->|HTTPS / REST| BFF
+  BFF -->|Validación JWT (JWKS)| Auth
+  BFF -->|Llamadas WebClient| Servicios
+  Servicios -->|JPA / Flyway| DB
+  Auth -->|Config / Tokens| DB
+
+  subgraph Infra [Infraestructura]
+    DOCKER["Docker Compose\n(red de contenedores)"]
+    DOCKER -.-> BFF
+    DOCKER -.-> Auth
+    DOCKER -.-> Servicios
+    DOCKER -.-> DB
+  end
 
   classDef svc fill:#f8f9fa,stroke:#2b6cb0,stroke-width:1px;
-  class BFF,AUTH,CLI,PROD svc
+  class BFF,Auth,Servicios svc
 ```
 
 ### Secuencia para `GET /api/cliente-productos/{codigoEncriptado}`
