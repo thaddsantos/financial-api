@@ -16,35 +16,35 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  %% Edge / Client layer
-  Client["Clientes\n(Postman, Navegador, APP)"]
-
-  %% API / Gateway layer
-  BFF["BFF\n(WebFlux\nSpring Security)\n:8080"]
-
-  %% Auth and services layer
-  Auth["ms-auth\n(OAuth2\nJWKS)\n:8083"]
-  Servicios["Microservicios\n(ms-cliente, ms-productos)\n:8081-8082"]
-
-  %% Data layer
-  DB[("MySQL\n:3306")]
-
-  Client -->|HTTPS / REST| BFF
-  BFF -->|Validación JWT (JWKS)| Auth
-  BFF -->|Llamadas WebClient| Servicios
-  Servicios -->|JPA / Flyway| DB
-  Auth -->|Config / Tokens| DB
-
-  subgraph Infra [Infraestructura]
-    DOCKER["Docker Compose\n(red de contenedores)"]
-    DOCKER -.-> BFF
-    DOCKER -.-> Auth
-    DOCKER -.-> Servicios
-    DOCKER -.-> DB
+  %% Capas principales del sistema
+  subgraph Cliente
+    C[Clientes - Postman / Navegador / App]
   end
 
-  classDef svc fill:#f8f9fa,stroke:#2b6cb0,stroke-width:1px;
-  class BFF,Auth,Servicios svc
+  subgraph API
+    B[BFF - WebFlux / Spring Security]
+  end
+
+  subgraph Autenticacion
+    A[ms-auth - Authorization Server]
+  end
+
+  subgraph Servicios
+    S1[ms-cliente]
+    S2[ms-productos]
+  end
+
+  subgraph Datos
+    DB[MySQL]
+  end
+
+  C --> B
+  B --> A
+  B --> S1
+  B --> S2
+  S1 --> DB
+  S2 --> DB
+  A --> DB
 ```
 
 ### Secuencia para `GET /api/cliente-productos/{codigoEncriptado}`
