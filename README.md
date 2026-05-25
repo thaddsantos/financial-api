@@ -23,14 +23,10 @@ El diseño separa responsabilidades de forma explícita:
 
 ## Arquitectura
 
-```mermaid
-flowchart LR
-    P[Postman / Cliente HTTP] --> BFF[BFF :8080]
-    BFF --> AUTH[ms-auth :8083]
-    BFF --> CLIENTE[ms-cliente :8081]
-    BFF --> PRODUCTOS[ms-productos :8082]
-    CLIENTE --> MYSQL[(MySQL)]
-    PRODUCTOS --> MYSQL
+Para una vista completa y profesional de la arquitectura (diagramas de despliegue, componentes y secuencia), consultar `docs/architecture.md`.
+
+```note
+Diagrama ampliado y secuencias en: docs/architecture.md
 ```
 
 ### Flujo principal
