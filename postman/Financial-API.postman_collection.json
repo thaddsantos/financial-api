@@ -1,0 +1,326 @@
+{
+  "info": {
+    "name": "API Financiera",
+    "description": "Colección para pruebas de la arquitectura de microservicios de la API Financiera",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Servidor de Autenticación - OAuth2",
+      "item": [
+        {
+          "name": "Generar token de acceso OAuth2",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                    "pm.request.headers.upsert({ key: 'Content-Type', value: 'application/x-www-form-urlencoded' });"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    // Support both Authorization Server (access_token) and local auth (token)",
+                  "    var token = jsonData.access_token || jsonData.token || jsonData.id_token;",
+                  "    pm.environment.set('access_token', token);",
+                  "    pm.test('OAuth2 token generated successfully', function() { pm.expect(token).to.exist; });",
+                  "} else {",
+                  "    pm.test('Token request status is 200', function() { pm.expect(pm.response.code).to.equal(200); });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "bff-client",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "bff-secret",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:8083/oauth2/token",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8083",
+              "path": ["oauth2", "token"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "BFF - Cifrado",
+      "item": [
+        {
+          "name": "Cifrar código único",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Ensure we have Authorization header and correlation id",
+                  "if (!pm.environment.get('correlationId')) { pm.environment.set('correlationId', pm.variables.replaceIn('{{$randomUUID}}')); }",
+                  "pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + (pm.environment.get('access_token') || '') });",
+                  "pm.request.headers.upsert({ key: 'X-Correlation-Id', value: pm.environment.get('correlationId') });",
+                  "pm.request.headers.upsert({ key: 'Content-Type', value: 'application/json' });"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    var code = jsonData.encriptado || jsonData.encrypted_code || jsonData.encryptedCode || jsonData.encriptadoCode;",
+                  "    pm.environment.set('encrypted_code', code);",
+                  "    pm.environment.set('encrypted_code_encoded', encodeURIComponent(code));",
+                  "    pm.test('Code encrypted successfully', function() { pm.expect(code).to.exist; });",
+                  "} else {",
+                  "    pm.test('Encrypt request succeeded', function() { pm.expect(pm.response.code).to.equal(200); });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{correlationId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texto\": \"CLI001\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8080/api/encrypt",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "encrypt"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "BFF - Cliente + Productos",
+      "item": [
+        {
+          "name": "Consultar cliente + productos",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.environment.get('correlationId')) { pm.environment.set('correlationId', pm.variables.replaceIn('{{$randomUUID}}')); }",
+                  "var rawCode = pm.environment.get('encrypted_code') || '';",
+                  "pm.environment.set('encrypted_code_encoded', encodeURIComponent(rawCode));",
+                  "pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + (pm.environment.get('access_token') || '') });",
+                  "pm.request.headers.upsert({ key: 'X-Correlation-Id', value: pm.environment.get('correlationId') });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "X-Correlation-Id",
+                "value": "{{correlationId}}"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8080/api/cliente-productos/{{encrypted_code_encoded}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["api", "cliente-productos", "{{encrypted_code_encoded}}"]
+            }
+          }
+        },
+        {
+          "name": "BFF Salud",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8080/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8080",
+              "path": ["health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS-Cliente",
+      "item": [
+        {
+          "name": "Consultar cliente por código",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8081/api/clientes/CLI001",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["api", "clientes", "CLI001"]
+            }
+          }
+        },
+        {
+          "name": "Crear cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoUnico\": \"CLI004\",\n  \"nombres\": \"Fernando\",\n  \"apellidos\": \"Rivera\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"9999999999\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8081/api/clientes",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["api", "clientes"]
+            }
+          }
+        },
+        {
+          "name": "MS-Cliente Salud",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8081/api/clientes/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8081",
+              "path": ["api", "clientes", "health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "MS-Productos",
+      "item": [
+        {
+          "name": "Consultar productos por cliente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8082/api/productos/cliente/CLI001",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["api", "productos", "cliente", "CLI001"]
+            }
+          }
+        },
+        {
+          "name": "Crear producto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoProducto\": \"CUENTA_AHORRO\",\n  \"nombreProducto\": \"Ahorro Personal\",\n  \"numeroCuentaProducto\": \"9999999999\",\n  \"saldo\": 10000.00\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8082/api/productos/cliente/CLI001",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["api", "productos", "cliente", "CLI001"]
+            }
+          }
+        },
+        {
+          "name": "MS-Productos Salud",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "http://localhost:8082/api/productos/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["api", "productos", "health"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

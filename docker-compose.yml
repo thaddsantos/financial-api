@@ -1,0 +1,111 @@
+services:
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: financial-api-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_ROOT_HOST: '%'
+      TZ: 'America/Bogota'
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Authorization Server
+  auth:
+    build:
+      context: .
+      dockerfile: ms-auth/Dockerfile
+    container_name: ms-auth
+    ports:
+      - "8083:8083"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      # OpenID discovery endpoint is typically under:
+      # /oauth2/.well-known/openid-configuration (Spring Authorization Server)
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8083/oauth2/.well-known/openid-configuration || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  ms-cliente:
+    build:
+      context: .
+      dockerfile: ms-cliente/Dockerfile
+    container_name: ms-cliente
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/financial_api_cliente?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      # Spring Boot Actuator exposed under /actuator/health
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # MS-PRODUCTOS Microservice
+  ms-productos:
+    build:
+      context: .
+      dockerfile: ms-productos/Dockerfile
+    container_name: ms-productos
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/financial_api_productos?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8082:8082"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # BFF Backend For Frontend
+  bff:
+    build:
+      context: .
+      dockerfile: bff/Dockerfile
+    container_name: bff
+    environment:
+      APP_MS_CLIENTE_URL: http://ms-cliente:8081
+      APP_MS_PRODUCTOS_URL: http://ms-productos:8082
+      APP_AUTH_URL: http://ms-auth:8083
+      APP_AUTH_JWKS_URI: http://ms-auth:8083/oauth2/jwks
+      APP_AUTH_CLIENT_ID: bff-client
+      APP_AUTH_CLIENT_SECRET: bff-secret
+    ports:
+      - "8080:8080"
+    depends_on:
+      - ms-cliente
+      - ms-productos
+      - auth
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mysql-data:
+
+networks:
+  default:
+    name: financial-api-network
